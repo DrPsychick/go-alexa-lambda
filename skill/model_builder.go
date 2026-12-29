@@ -711,8 +711,10 @@ func (v *modelValidationRulesBuilder) BuildRules(locale string) ([]SlotValidatio
 			Prompt: r.prompt,
 		}
 
-		if values := loc.GetAll(r.valuesKey); r.valuesKey != "" && len(values) > 0 {
-			val.Values = values
+		if r.valuesKey != "" {
+			if values := loc.GetAll(r.valuesKey); len(values) > 0 {
+				val.Values = values
+			}
 		}
 
 		// TODO: implement value:

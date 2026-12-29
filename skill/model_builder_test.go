@@ -381,7 +381,52 @@ func TestModelSlotBuilder_WithPrompt(t *testing.T) {
 //	assert.Equal(t, msb, msb2)
 // }
 
-// TODO: test modelValidationRulesBuilder
+func TestModelValidationRulesBuilder_BuildRules(t *testing.T) {
+	en := l10n.NewLocale("en-US")
+	en.Set("allowed", []string{"red", "green"})
+	en.Set("excluded", []string{"blue"})
+	registry := l10n.NewRegistry()
+	assert.NoError(t, registry.Register(en))
+	builder := skill.NewModelValidationRulesBuilder().
+		WithLocaleRegistry(registry).
+		WithRule(skill.ValidationTypeHasMatch, "match").
+		WithRule(skill.ValidationTypeInSet, "include", "allowed").
+		WithRule(skill.ValidationTypeNotInSet, "exclude", "excluded")
+
+	rules, err := builder.BuildRules("en-US")
+
+	assert.NoError(t, err)
+	assert.Equal(t, []skill.SlotValidation{
+		{Type: skill.ValidationTypeHasMatch, Prompt: "match"},
+		{Type: skill.ValidationTypeInSet, Prompt: "include", Values: []string{"red", "green"}},
+		{Type: skill.ValidationTypeNotInSet, Prompt: "exclude", Values: []string{"blue"}},
+	}, rules)
+	assert.Empty(t, en.GetErrors(), "a rule without a values key should not look up an empty translation key")
+}
+
+func TestModelValidationRulesBuilder_MissingValues(t *testing.T) {
+	for _, kind := range []string{skill.ValidationTypeInSet, skill.ValidationTypeNotInSet} {
+		t.Run(kind, func(t *testing.T) {
+			registry := l10n.NewRegistry()
+			assert.NoError(t, registry.Register(l10n.NewLocale("en-US")))
+			builder := skill.NewModelValidationRulesBuilder().
+				WithLocaleRegistry(registry).
+				WithRule(kind, "prompt", "missing")
+
+			rules, err := builder.BuildRules("en-US")
+
+			assert.EqualError(t, err, "validation type requires values (en-US: prompt)")
+			assert.Empty(t, rules)
+		})
+	}
+}
+
+func TestModelValidationRulesBuilder_UnknownLocale(t *testing.T) {
+	rules, err := skill.NewModelValidationRulesBuilder().BuildRules("unknown")
+
+	assert.Error(t, err)
+	assert.Empty(t, rules)
+}
 
 // modelSlotBuilder errors if no locale is covered.
 func TestModelSlotBuilder_ErrorsIfNoLocale(t *testing.T) {
